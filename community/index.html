@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080b14">
+<title>ZERROX Community</title>
+<style>
+:root{color-scheme:dark;--bg:#080b14;--panel:#111a2a;--line:#27344a;--text:#f3f7ff;--muted:#9aa9c0;--cyan:#7ce7f6;--blue:#9daaff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0%,#172544 0,transparent 40%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+.wrap{width:min(760px,calc(100% - 28px));margin:0 auto;padding:28px 0 44px}.brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}.mark{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#7ce7f6,#9daaff);color:#07111d;display:grid;place-items:center;font-weight:950;font-size:22px}.brand strong{letter-spacing:2px;font-size:18px}.brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:1.5px}
+.panel{background:rgba(17,26,42,.88);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 20px 60px #0005}.intro{margin-bottom:18px}.intro h1{margin:0 0 5px;font-size:clamp(27px,6vw,38px);letter-spacing:-1.5px}.intro p{margin:0;color:var(--muted)}
+.tabs{display:flex;gap:8px;margin:18px 0}.tab,button{border:0;border-radius:12px;padding:11px 15px;font:inherit;font-weight:700;cursor:pointer}.tab{background:#1b2940;color:#cbd7ea}.tab.active{background:#284b61;color:#c5f8ff}
+label{display:block;color:#c8d4e8;font-size:13px;margin:12px 0 6px}input{width:100%;border:1px solid #34435c;border-radius:12px;background:#0b1321;color:white;padding:13px;font:inherit;outline:none}input:focus{border-color:var(--cyan)}.primary{background:linear-gradient(110deg,#7ce7f6,#a8b2ff);color:#07111d}.secondary{background:#1b2940;color:#dce8fb}.full{width:100%;margin-top:16px}.hint{font-size:12px;color:var(--muted);margin-top:12px}.status{font-size:13px;color:#b8edfa;margin-top:12px;min-height:20px}.hidden{display:none!important}
+.chat-head{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding-bottom:15px}.chat-head h2{margin:0;font-size:20px}.userline{font-size:12px;color:var(--muted)}.feed{height:min(55vh,520px);min-height:280px;overflow:auto;padding:14px 2px;display:flex;flex-direction:column;gap:10px}.msg{max-width:90%;align-self:flex-start;background:#1a2940;border:1px solid #2b3d58;border-radius:15px 15px 15px 4px;padding:10px 13px;overflow-wrap:anywhere}.msg.mine{align-self:flex-end;background:#18384a;border-color:#28566b;border-radius:15px 15px 4px 15px}.meta{font-size:11px;color:#9fb4cb;margin-bottom:4px}.body{white-space:pre-wrap}.composer{display:flex;gap:8px;border-top:1px solid var(--line);padding-top:14px}.composer input{min-width:0}.composer button{white-space:nowrap}.notice{border:1px solid #725c35;background:#2a2114;color:#f3d8a2;padding:11px 13px;border-radius:12px;font-size:12px;margin-top:14px}
+@media(max-width:520px){.wrap{padding-top:18px}.panel{padding:17px}.composer{flex-direction:column}.composer button{width:100%}.chat-head{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="brand"><div class="mark">Z</div><div><strong>ZERROX</strong><small>PUBLIC COMMUNITY</small></div></header>
+  <section class="intro"><h1>One room. Shared ideas.</h1><p>Join the ZERROX public community chat.</p></section>
+
+  <section id="authPanel" class="panel">
+    <h2 id="authTitle" style="margin:0">Welcome back</h2>
+    <p style="color:var(--muted);margin:5px 0 0">Sign in or create your community account.</p>
+    <div class="tabs"><button class="tab active" id="loginTab" type="button">Login</button><button class="tab" id="signupTab" type="button">Create account</button></div>
+    <form id="authForm">
+      <div id="usernameWrap" class="hidden"><label for="username">Username</label><input id="username" minlength="3" maxlength="24" autocomplete="username" placeholder="Choose a username"></div>
+      <label for="email">Email</label><input id="email" type="email" required autocomplete="email" placeholder="you@example.com">
+      <label for="password">Password</label><input id="password" type="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters">
+      <button class="primary full" id="authSubmit" type="submit">Login</button>
+      <div class="status" id="authStatus" role="status"></div>
+    </form>
+    <div class="notice">Keep personal details private. Messages in this room are visible to signed-in community members. Be respectful; don't post phone numbers, addresses, passwords or other private information.</div>
+  </section>
+
+  <section id="chatPanel" class="panel hidden">
+    <div class="chat-head"><div><h2>🌐 Community Chat</h2><div class="userline" id="currentUser"></div></div><button class="secondary" id="logoutBtn" type="button">Logout</button></div>
+    <div class="feed" id="feed" aria-live="polite"><p class="hint">Loading messages…</p></div>
+    <form class="composer" id="messageForm"><input id="messageInput" maxlength="500" placeholder="Write a message…" autocomplete="off" required><button class="primary" type="submit">Send ↗</button></form>
+    <div class="status" id="chatStatus" role="status"></div>
+    <div class="hint">Public room · Maximum 500 characters per message.</div>
+  </section>
+</main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = "https://vzpgqlvgttktzmjwjvul.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_om44lsFihoGXUdDWCasvNA_I-Bi_ZE1";
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+const $ = id => document.getElementById(id);
+let mode = "login";
+let currentSession = null;
+
+function setMode(next) {
+  mode = next;
+  $("loginTab").classList.toggle("active", mode === "login");
+  $("signupTab").classList.toggle("active", mode === "signup");
+  $("usernameWrap").classList.toggle("hidden", mode !== "signup");
+  $("authTitle").textContent = mode === "login" ? "Welcome back" : "Create your account";
+  $("authSubmit").textContent = mode === "login" ? "Login" : "Create account";
+  $("authStatus").textContent = "";
+}
+$("loginTab").addEventListener("click", () => setMode("login"));
+$("signupTab").addEventListener("click", () => setMode("signup"));
+
+$("authForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  const username = $("username").value.trim();
+  $("authSubmit").disabled = true;
+  $("authStatus").textContent = "Please wait…";
+  try {
+    if (mode === "signup") {
+      if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) throw new Error("Username must be 3–24 characters: letters, numbers or underscore.");
+      const { data, error } = await supabase.auth.signUp({
+        email, password, options: { data: { username } }
+      });
+      if (error) throw error;
+      if (data.session) await showChat(data.session);
+      else $("authStatus").textContent = "Account created. Check your email to confirm, then return here and log in.";
+    } else {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      await showChat(data.session);
+    }
+  } catch (error) {
+    $("authStatus").textContent = error.message || "Something went wrong.";
+  } finally {
+    $("authSubmit").disabled = false;
+  }
+});
+
+async function showChat(session) {
+  currentSession = session;
+  $("authPanel").classList.add("hidden");
+  $("chatPanel").classList.remove("hidden");
+  const { data: profile } = await supabase.from("profiles").select("username").eq("id", session.user.id).maybeSingle();
+  $("currentUser").textContent = `${profile?.username || "Community member"} · Signed in`;
+  await loadMessages();
+  subscribeMessages();
+}
+async function loadMessages() {
+  $("feed").innerHTML = '<p class="hint">Loading messages…</p>';
+  const { data, error } = await supabase.from("messages")
+    .select("id,user_id,content,created_at,profiles(username)")
+    .order("created_at", { ascending: true }).limit(100);
+  if (error) { $("feed").textContent = "Could not load messages: " + error.message; return; }
+  renderMessages(data || []);
+}
+function renderMessages(messages) {
+  const feed = $("feed");
+  feed.replaceChildren();
+  if (!messages.length) {
+    const empty = document.createElement("p");
+    empty.className = "hint";
+    empty.textContent = "No messages yet. Start the conversation!";
+    feed.append(empty);
+    return;
+  }
+  for (const message of messages) {
+    const item = document.createElement("article");
+    item.className = "msg" + (message.user_id === currentSession?.user?.id ? " mine" : "");
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const date = new Date(message.created_at);
+    meta.textContent = `${message.profiles?.username || "Member"} · ${date.toLocaleString()}`;
+    const body = document.createElement("div");
+    body.className = "body";
+    body.textContent = message.content;
+    item.append(meta, body);
+    feed.append(item);
+  }
+  feed.scrollTop = feed.scrollHeight;
+}
+let channel;
+function subscribeMessages() {
+  if (channel) supabase.removeChannel(channel);
+  channel = supabase.channel("zerrox-public-chat")
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => loadMessages())
+    .subscribe();
+}
+$("messageForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const content = $("messageInput").value.trim();
+  if (!content || !currentSession) return;
+  const send = $("messageForm").querySelector("button");
+  send.disabled = true;
+  $("chatStatus").textContent = "Sending…";
+  const { error } = await supabase.from("messages").insert({
+    user_id: currentSession.user.id,
+    content
+  });
+  send.disabled = false;
+  if (error) $("chatStatus").textContent = error.message;
+  else { $("messageInput").value = ""; $("chatStatus").textContent = ""; await loadMessages(); }
+});
+$("logoutBtn").addEventListener("click", async () => {
+  if (channel) await supabase.removeChannel(channel);
+  await supabase.auth.signOut();
+  currentSession = null;
+  $("chatPanel").classList.add("hidden");
+  $("authPanel").classList.remove("hidden");
+  $("password").value = "";
+  setMode("login");
+});
+const { data: { session } } = await supabase.auth.getSession();
+if (session) await showChat(session);
+supabase.auth.onAuthStateChange((_event, session) => {
+  if (!session && currentSession) {
+    currentSession = null;
+    $("chatPanel").classList.add("hidden");
+    $("authPanel").classList.remove("hidden");
+  }
+});
+</script>
+</body>
+</html>
